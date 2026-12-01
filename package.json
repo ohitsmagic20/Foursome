@@ -2,7 +2,7 @@
   "name": "foresome",
   "version": "0.2.0",
   "private": true,
-  "description": "Plan a golf trip with your group: vote on dates, destination, lodging and tee times, and line up everyone's flights.",
+  "description": "Plan a golf trip with your group: stays, tee times, flights and costs, then the cup, side games and settle-up.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

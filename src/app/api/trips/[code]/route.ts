@@ -1,6 +1,7 @@
 import { calendarKey, db, handle, loadState, memberFromRequest, tripByCode } from '@/lib/server';
 import { settleDeadlines } from '@/lib/deadlines';
 import { tripPreview } from '@/lib/preview';
+import { passInfo } from '@/lib/pass';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,9 @@ export function GET(req: Request, { params }: { params: Promise<{ code: string }
     await settleDeadlines(trip).catch(() => false); // a passed voting deadline locks the leader
     const state = await loadState(trip, me);
     const { data: t } = await db().from('members').select('token').eq('id', me.id).single();
-    const flightSearch = (process.env.DUFFEL_ACCESS_TOKEN || '').startsWith('duffel_live') || process.env.FLIGHT_SEARCH_TEST === '1';
-    return Response.json({ ...state, calKey: t ? calendarKey(t.token) : undefined, flightSearch }, { headers: { 'Cache-Control': 'no-store' } });
+    // When the organizer last asked for a package quote (the table may not exist yet).
+    const quote = me.is_organizer ? await db().from('leads').select('created_at').eq('trip_id', trip.id).order('created_at', { ascending: false }).limit(1) : null;
+    const quoteAt = quote && !quote.error ? quote.data?.[0]?.created_at : undefined;
+    return Response.json({ ...state, trip: { ...state.trip, pass: state.trip.pass ? { paid_at: state.trip.pass.paid_at, by: state.trip.pass.by } : state.trip.pass }, passInfo: passInfo(trip), quoteAt, calKey: t ? calendarKey(t.token) : undefined }, { headers: { 'Cache-Control': 'no-store' } });
   });
 }

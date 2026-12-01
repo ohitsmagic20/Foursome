@@ -1,29 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import type { DateData, DestinationData, FlightLeg, FlightOffer } from '@/lib/shared';
+import type { DateData, DestinationData } from '@/lib/shared';
 import { addDays, airlineSite, andList, clockLabel, destAirports, firstTee, landsTooLate, LANDING_BUFFER_MIN, isoDay, money, parseDay, pickOf, rangeLabel, tripNights } from '@/lib/shared';
-import { api, firstName } from '@/lib/client';
+import { firstName } from '@/lib/client';
 import { Callout, Chip, ConfLine, useTrip, type TripCtx } from '../ui';
 import { manualFlightSheet, meSheet } from '../sheets';
 import { RentalCars } from '../RentalCars';
-
-interface SearchResult {
-  query: { origin: string; destination: string; outDate: string; backDate: string; datesLocked: boolean; destLocked: boolean };
-  offers: FlightOffer[];
-  testMode: boolean;
-}
-
-const stopsLabel = (l: FlightLeg) => (l.stops === 0 ? 'Nonstop' : `${l.stops} stop${l.stops > 1 ? 's' : ''}`);
 
 export function FlightsTab() {
   const ctx = useTrip();
   const { state, me, act, toast } = ctx;
   const date = pickOf<DateData>(state, 'date');
   const dest = pickOf<DestinationData>(state, 'destination');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [result, setResult] = useState<SearchResult | null>(null);
   const [toPick, setToPick] = useState('');
 
   if (!me) return null;
@@ -35,29 +24,6 @@ export function FlightsTab() {
   const backDate = outDate ? isoDay(addDays(parseDay(outDate), tripNights(state))) : '';
   const airline = airlineSite(me.flight_summary);
   const gflights = ready ? `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${me.airport} to ${to} on ${outDate} through ${backDate}`)}` : '';
-
-  async function search() {
-    setErr('');
-    setBusy(true);
-    setResult(null);
-    try {
-      setResult(await api<SearchResult>(`/api/trips/${state.trip.code}/flights`, { code: state.trip.code, body: { destination: to } }));
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Search failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function pick(o: FlightOffer) {
-    const ok = await act('set_flight', {
-      price: Math.round(o.price),
-      summary: `${o.airline} · ${o.out.from}→${o.out.to} · ${stopsLabel(o.out).toLowerCase()} out${o.back ? `, ${stopsLabel(o.back).toLowerCase()} back` : ''}`,
-      arriveAt: o.out.arrive,
-      departAt: o.back?.depart || null,
-      newPick: true,
-    });
-    if (ok) { toast(`Picked. Book it on ${airlineSite(o.airline)?.name || 'the airline'}’s site, then tap “I booked it”.`); setResult(null); }
-  }
 
   return (
     <>
@@ -97,53 +63,25 @@ export function FlightsTab() {
       </section>
 
       <section className="section">
-        <div className="section-head"><h2>Search</h2>{me.airport && to && <span className="sub">{me.airport} → {to}</span>}</div>
+        <div className="section-head"><h2>Find a flight</h2>{me.airport && to && <span className="sub">{me.airport} → {to}</span>}</div>
         {!me.airport && <Callout kind="warn">Add your home airport first. <button className="link-btn" onClick={() => meSheet(ctx)}>Add it</button></Callout>}
-        {!date.option && <Callout kind="warn">Add dates on the Home tab first.</Callout>}
-        {date.option && !airports.length && <Callout kind="warn">The destination needs an airport. Add it on the Home tab.</Callout>}
-        {ready && (!date.locked || !dest.locked) && <Callout>Not locked yet. Showing the current leader.</Callout>}
+        {!date.option && <Callout kind="warn">The organizer hasn’t set the dates yet.</Callout>}
+        {date.option && !airports.length && <Callout kind="warn">The destination needs an airport. The organizer can add it on Home.</Callout>}
         {ready && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="row-title">{rangeLabel(outDate!, tripNights(state))} · round trip, 1 adult, economy</div>
             {airports.length > 1 && (
               <div className="seg" role="group" aria-label="Fly into">
-                {airports.map((a) => <button key={a} type="button" aria-pressed={a === to} onClick={() => { setToPick(a); setResult(null); }}>{a}</button>)}
+                {airports.map((a) => <button key={a} type="button" aria-pressed={a === to} onClick={() => setToPick(a)}>{a}</button>)}
               </div>
             )}
-            {state.flightSearch
-              ? <button className="btn primary block" onClick={search} disabled={busy}>{busy ? <><span className="spinner" /> Searching airlines…</> : 'Search flights'}</button>
-              : <a className="btn primary block" href={gflights} target="_blank" rel="noopener noreferrer">Find flights on Google Flights</a>}
+            <a className="btn primary block" href={gflights} target="_blank" rel="noopener noreferrer">Find flights on Google Flights ↗</a>
             <div className="btn-row">
-              {state.flightSearch && <a className="btn small" href={gflights} target="_blank" rel="noopener noreferrer">Compare on Google Flights</a>}
-              <button className="btn small ghost" onClick={() => manualFlightSheet(ctx)}>Enter a flight myself</button>
+              <button className="btn small" onClick={() => manualFlightSheet(ctx)}>Add the flight I picked</button>
               <button className="btn small ghost" onClick={async () => { if (await act('set_flight', { price: 0, summary: 'Driving' })) toast('Saved: you’re driving'); }}>I’m driving</button>
             </div>
-            {busy && <p className="hint">Up to 20 seconds…</p>}
+            <p className="hint" style={{ margin: 0 }}>Compare on Google Flights, then add your flight here so the group can see when you land. Book it on the airline’s site.</p>
           </div>
-        )}
-        {err && <Callout kind="bad">{err}</Callout>}
-        {result && (
-          <>
-            {result.testMode && <Callout>Sample fares (test mode).</Callout>}
-            {result.offers.length === 0 && <Callout kind="warn">No flights found. Try Google Flights.</Callout>}
-            <div className="list">
-              {result.offers.map((o) => (
-                <div className="row" key={o.id} style={{ alignItems: 'flex-start' }}>
-                  <div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div className="row-title">{o.airline}</div>
-                    <div className="row-meta">Out: {clockLabel(o.out.depart)} → lands {clockLabel(o.out.arrive, false)} · {stopsLabel(o.out)}</div>
-                    {o.back && <div className="row-meta">Back: {clockLabel(o.back.depart)} → {clockLabel(o.back.arrive, false)} · {stopsLabel(o.back)}</div>}
-                    {landsTooLate(state, o.out.arrive) && tee && <span className="late-note">Lands too late for the {tee.time} tee</span>}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                    <div className="fee">{o.currency === 'USD' ? money(o.price) : `${Math.round(o.price)} ${o.currency}`}</div>
-                    <button className="btn small primary" onClick={() => pick(o)}>Pick</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="hint">Picking saves it to the trip. You book it yourself on the airline’s site; the app links you there.</p>
-          </>
         )}
       </section>
 

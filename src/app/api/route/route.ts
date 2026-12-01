@@ -1,3 +1,4 @@
+import { routingUrl } from '@/lib/providers';
 // Road paths for the map's lines, from OpenStreetMap routing (OSRM).
 // GET /api/route?legs=lat,lon;lat,lon|lat,lon;lat,lon → { legs: ([lat, lon][] | null)[] }
 // One path per leg, in order; null for a leg the routing service couldn't answer (the map keeps a straight line).
@@ -16,7 +17,7 @@ function thin(coords: [number, number][], max = 180): [number, number][] {
 
 async function leg(a: [number, number], b: [number, number]): Promise<[number, number][] | null> {
   try {
-    const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1].toFixed(5)},${a[0].toFixed(5)};${b[1].toFixed(5)},${b[0].toFixed(5)}?overview=full&geometries=geojson`, {
+    const res = await fetch(routingUrl(`/route/v1/driving/${a[1].toFixed(5)},${a[0].toFixed(5)};${b[1].toFixed(5)},${b[0].toFixed(5)}?overview=full&geometries=geojson`), {
       headers: { 'User-Agent': 'Foresome golf trip planner (https://www.foresomes.net)' },
       next: { revalidate: 60 * 60 * 24 * 30 }, // roads don't move: keep for a month
       signal: AbortSignal.timeout(8000),

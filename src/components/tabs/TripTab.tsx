@@ -1,7 +1,7 @@
 'use client';
 
 import type { DateData, DestinationData, LodgingData, Member } from '@/lib/shared';
-import { andList, packingTips, tripAwards, clockLabel, destAirports, rideGroups, firstTee, landsTooLate, openVotes, settleUp, costOf, dayLabel, groupNames, money, parseDay, pickOf, plannedRounds, rangeLabel, teeAfter, teeMinutes, teeTimesNeeded, nightsOf, tripNights } from '@/lib/shared';
+import { andList, hasPass, packingTips, tripAwards, clockLabel, destAirports, rideGroups, firstTee, landsTooLate, openVotes, settleUp, costOf, dayLabel, groupNames, money, parseDay, pickOf, plannedRounds, rangeLabel, teeAfter, teeMinutes, teeTimesNeeded, nightsOf, tripNights } from '@/lib/shared';
 import { api, clearToken, firstName, initials, setToken } from '@/lib/client';
 import { useEffect, useState } from 'react';
 import { Callout, Chip, ConfLine, ConfirmButton, Icon, MoreMenu, useTrip, type TripCtx } from '../ui';
@@ -12,6 +12,8 @@ import { SettleUp } from '../SettleUp';
 import { TodayCard } from '../TodayCard';
 import { OnePagerButton } from '../OnePager';
 import { TripBasics } from './VoteTab';
+import { PassCard, PassLock } from '../TripPass';
+import { PackageQuote } from '../PackageQuote';
 import { useWeather, WeatherStrip } from '../live';
 import { AppFooter } from '../Feedback';
 
@@ -58,6 +60,8 @@ export function TripTab() {
       <TripBasics />
       <GetStarted />
       <TripPlan />
+      <PassCard />
+      <PackageQuote />
       <YourTurn />
       <WaitingOn />
       <ToBook />
@@ -237,7 +241,7 @@ function Recap() {
     `⛳ ${state.trip.name}: that’s a wrap`,
     `${dest.data.name} · ${rangeLabel(start, tripNights(state))} · ${n} golfers`,
     headline ? `🏆 ${headline}` : '',
-    ...awards.map((a) => `• ${a.title}: ${andList(a.who.map(firstPlain))} (${a.detail})`),
+    ...(hasPass(state) ? awards.map((a) => `• ${a.title}: ${andList(a.who.map(firstPlain))} (${a.detail})`) : []),
     '',
     ...rounds.map((r) => `${dayLabel(start, r.data.day)}: ${r.data.course}`),
     stay ? `Stayed at ${stay.data.name}` : '',
@@ -251,7 +255,8 @@ function Recap() {
         <div className="row-meta">{rangeLabel(start, tripNights(state))} · {n} golfers · {rounds.length} round{rounds.length === 1 ? '' : 's'}</div>
       </div>
       {headline && <div className="recap-headline"><span aria-hidden="true">{Icon.cup}</span>{headline}</div>}
-      {awards.length > 0 && (
+      {awards.length > 0 && !hasPass(state) && <PassLock what="The awards" />}
+      {awards.length > 0 && hasPass(state) && (
         <div className="recap-awards">
           {awards.map((a) => (
             <div key={a.title} className="recap-award">

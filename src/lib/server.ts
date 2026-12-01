@@ -96,9 +96,9 @@ export async function body(req: Request): Promise<Record<string, unknown>> {
 /* ---------- loading ---------- */
 const MEMBER_COLS = 'id,name,airport,budget,bed,is_organizer,flight_price,flight_summary,flight_arrive_at,flight_depart_at,venmo,cashapp';
 
-/** Trip columns added by later migrations (007 deadlines, 008 cup, 009 cars, 010 games); each is skipped while the database
+/** Trip columns added by later migrations (007 deadlines, 008 cup, 009 cars, 010 games, 012 pass); each is skipped while the database
  *  doesn't have it yet, and checked again every few minutes. */
-const OPTIONAL_TRIP_COLS = ['deadlines', 'cup', 'cars', 'games'];
+const OPTIONAL_TRIP_COLS = ['deadlines', 'cup', 'cars', 'games', 'pass'];
 const missingTripCols = new Map<string, number>();
 export async function tripByCode(code: string): Promise<Trip> {
   for (const [c, at] of missingTripCols) if (Date.now() - at > 5 * 60000) missingTripCols.delete(c);
@@ -106,7 +106,7 @@ export async function tripByCode(code: string): Promise<Trip> {
   let error: { message: string } | null = null;
   for (let i = 0; i <= OPTIONAL_TRIP_COLS.length; i++) {
     const extra = OPTIONAL_TRIP_COLS.filter((c) => !missingTripCols.has(c));
-    ({ data, error } = await db().from('trips').select(['id,code,name,nights,food', ...extra].join(',')).eq('code', code).maybeSingle());
+    ({ data, error } = await db().from('trips').select(['id,code,name,nights,food,created_at', ...extra].join(',')).eq('code', code).maybeSingle());
     const bad = error ? extra.find((c) => error!.message.includes(c)) : undefined;
     if (!bad) break;
     missingTripCols.set(bad, Date.now());

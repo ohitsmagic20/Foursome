@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 
 import type { CourseInfo } from '@/lib/shared';
 import { driveLabel, legOf, useDriveTable, type Pt } from './drive';
+import { TILE_URL } from '@/lib/providers';
 
 /** `search` is a different name to look up on the map; `courseId` is a course picked from the database. */
 export interface Stop { name: string; label: string; search?: string; courseId?: string; /** Trip day, so each day's lines start from the stay. */ day?: number }
@@ -95,7 +96,7 @@ export function TripMap({ place, airport, stops, data: given, homes = [], legs: 
       if (cancelled || !el.current) return;
       map = L.map(el.current, { zoomSnap: 0.25, zoomControl: false, attributionControl: true, scrollWheelZoom: false, dragging: true, tap: false } as L.MapOptions);
       map.attributionControl.setPrefix(false);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 16, attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' }).addTo(map);
+      L.tileLayer(TILE_URL, { maxZoom: 16, attribution: process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' }).addTo(map);
       const route = path.map((p) => L.latLng(p.at.lat, p.at.lon));
       const pts = [...route, ...homes.map((h) => L.latLng(h.lat, h.lon))];
       // Lines: with one stay, spokes from the stay to each course (and a lighter one to the airport),

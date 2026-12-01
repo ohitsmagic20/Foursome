@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import type { CupResult, DateData, GameKind, SideGame, TripState } from '@/lib/shared';
-import { GAME_NAMES, NASSAU_BETS, dayLabel, gameNet, pickOf, plannedRounds, skinsTable } from '@/lib/shared';
+import { GAME_NAMES, hasPass, NASSAU_BETS, dayLabel, gameNet, pickOf, plannedRounds, skinsTable } from '@/lib/shared';
 import { firstName, initials } from '@/lib/client';
 import { ConfirmButton, Icon, MoreMenu, useTrip, type TripCtx } from './ui';
+import { passSheet } from './TripPass';
 
 const dollars = (c: number) => {
   const v = Math.abs(c) / 100;
@@ -48,13 +49,13 @@ export function SideGames() {
         {list.length > 0 && <span className="sub">{mine ? `You’re ${dollars(mine)}` : 'You’re even'}</span>}
       </div>
       {list.length === 0 ? (
-        <button className="card empty dashed" onClick={() => gameSheet(ctx)}>
-          Skins, closest to the pin, long drive or a Nassau. Enter winners as you play; the money goes straight into Settle up.
+        <button className="card empty dashed" onClick={() => (hasPass(state) ? gameSheet(ctx) : passSheet(ctx, 'Side games are part of the Trip Pass.'))}>
+          Skins, closest to the pin, long drive or a Nassau. Enter winners as you play; the money goes straight into Settle up.{hasPass(state) ? '' : ' Part of the Trip Pass.'}
         </button>
       ) : (
         <div className="games">
           {list.map((g) => <GameCard key={g.id} g={g} />)}
-          <button className="btn block" onClick={() => gameSheet(ctx)}>{Icon.plus} Add a side game</button>
+          <button className="btn block" onClick={() => (hasPass(state) ? gameSheet(ctx) : passSheet(ctx, 'Side games are part of the Trip Pass.'))}>{Icon.plus} Add a side game</button>
         </div>
       )}
     </section>

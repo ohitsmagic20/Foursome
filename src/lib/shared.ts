@@ -18,6 +18,33 @@ export interface Trip {
   cars?: Car[] | null;
   /** Side games (migration 010): null = none; missing = database not updated. */
   games?: Games | null;
+  /** Trip Pass (migration 012): set once someone pays for this trip. */
+  pass?: TripPass | null;
+  created_at?: string;
+}
+
+/* ---------- Trip Pass: one payment per trip unlocks the extras for everyone on it ---------- */
+export interface TripPass { paid_at: string; by: string | null; session?: string; amount?: number; comp?: string }
+/** What the app tells the phone about the pass. Missing = payments aren't switched on, so everything is open. */
+export interface PassInfo { price: number; unlocked: boolean; why?: 'paid' | 'early' | 'owner' }
+
+/** Planning and scoring the first round are free; the rest of the trip's extras come with the pass. */
+export const PASS_FEATURES = [
+  'Scoring every round of the cup or match play (the first round is free)',
+  'Side games: skins, closest to the pin, long drive and Nassau, settled in Settle up',
+  'The one-pager PDF and image for the group chat',
+  'The trip recap with awards',
+];
+
+export function hasPass(state: Pick<TripState, 'passInfo'>): boolean {
+  return !state.passInfo || state.passInfo.unlocked;
+}
+
+/** The cup round that scores for free: the earliest one (by trip day, then tee time) that has matches. */
+export function freeCupRound(cup: Cup | null | undefined, rounds: { id: string; data: { day: number; time: string } }[]): string | null {
+  const ids = new Set((cup?.matches || []).map((m) => m.round));
+  const r = rounds.filter((x) => ids.has(x.id)).sort((a, b) => a.data.day - b.data.day || teeMinutes(a.data.time) - teeMinutes(b.data.time))[0];
+  return r ? r.id : null;
 }
 
 /* ---------- side games: skins, closest to the pin, long drive, Nassau ---------- */
@@ -210,12 +237,12 @@ export interface TripState {
   preview?: { organizer: string; count: number; names?: string[]; place?: string | null; dates?: string | null; placeOptions?: number; dateOptions?: number };
   /** Read-only key for this person's calendar feed. */
   calKey?: string;
-  /** Live flight search is on (a live Duffel token). In test mode the app only offers Google Flights and manual entry. */
-  flightSearch?: boolean;
+  /** Trip Pass status; missing while payments aren't switched on. */
+  passInfo?: PassInfo;
+  /** Organizer only: when they last asked for a package quote. */
+  quoteAt?: string;
 }
 
-export interface FlightLeg { depart: string; arrive: string; from: string; to: string; stops: number; carrier: string }
-export interface FlightOffer { id: string; price: number; currency: string; airline: string; out: FlightLeg; back: FlightLeg | null }
 
 /* ---------- dates ---------- */
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

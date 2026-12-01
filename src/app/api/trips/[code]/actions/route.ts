@@ -1,7 +1,8 @@
 import { after } from 'next/server';
 import type { Car, Cup, GameKind, Games, SideGame, CupFormat, Kind, LodgingData, Member, Trip } from '@/lib/shared';
 import type { DateData } from '@/lib/shared';
-import { applyGameScore, applyScore, autoRooms, lockedOf, buildMatches, CUP_FORMATS, cupScore, draftTurn, groupsFromMatches, pts, seededShuffle, nightsOf, openVotes, payHandle, rangeLabel } from '@/lib/shared';
+import { requirePass, passInfo } from '@/lib/pass';
+import { applyGameScore, applyScore, freeCupRound, autoRooms, lockedOf, buildMatches, CUP_FORMATS, cupScore, draftTurn, groupsFromMatches, pts, seededShuffle, nightsOf, openVotes, payHandle, rangeLabel } from '@/lib/shared';
 import { airport, bed, body, db, handle, HttpError, int, loadState, logError, memberFromRequest, firstIn, rateLimit, str, tripByCode } from '@/lib/server';
 import { findStay, geocode } from '@/lib/geo';
 import { notify, type PushMessage } from '@/lib/push';
@@ -460,6 +461,14 @@ export function POST(req: Request, { params }: { params: Promise<{ code: string 
             cup.matches = cup.matches.filter((m) => m.round !== roundId);
             if (cup.sitting) delete cup.sitting[roundId];
           } else if (op === 'result' || op === 'hole' || op === 'clear_match') {
+            // Without the Trip Pass, only the first round of matches scores (a free taste of the cup).
+            const pi = passInfo(trip);
+            if (pi && !pi.unlocked && op !== 'clear_match') {
+              const { data: rounds } = await db().from('options').select('id,data').eq('trip_id', trip.id).eq('kind', 'round');
+              const free = freeCupRound(cup, (rounds || []) as { id: string; data: { day: number; time: string } }[]);
+              const target = cup.matches.find((x) => x.id === str(b.match, 60));
+              if (target && target.round !== free) throw new HttpError(402, 'Scoring this round is part of the Trip Pass. The first round is free; unlock the rest on Home.');
+            }
             // Scores come in from several phones at once. Save only if nobody changed the cup since we read it;
             // otherwise read it again and re-apply this score (a few tries).
             let fresh: Cup = cup;
@@ -716,6 +725,7 @@ export function POST(req: Request, { params }: { params: Promise<{ code: string 
             list.splice(i, 1);
           } else if (op === 'save') {
             if (!mayEdit) throw new HttpError(403, 'Only whoever added this game or the organizer can change it.');
+            if (i < 0) requirePass(trip, 'Side games');
             const kind = (['skins', 'ctp', 'long', 'nassau'] as GameKind[]).find((k) => k === b.kind);
             if (!kind) throw new HttpError(400, 'Pick a game.');
             const stake = Math.round(Number(b.stake) * 100) / 100;

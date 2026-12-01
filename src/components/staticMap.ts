@@ -6,6 +6,7 @@ import type { DestinationData, LodgingData, Option, RoundData, TripState } from 
 import { destAirports, pickOf, plannedRounds, tally, teeMinutes } from '@/lib/shared';
 import { templateBySlug } from '@/data/templates';
 import { mapUrl, type MapData, type Stop } from './TripMap';
+import { TILE_CREDIT, tileUrl } from '@/lib/providers';
 
 type Pt = { lat: number; lon: number };
 const TILE = 256;
@@ -98,7 +99,7 @@ export async function tripMapImage(state: TripState, w = 1088, h = 360, k = 1): 
   for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
     if (ty < 0 || ty >= n) continue;
     const x = ((tx % n) + n) % n;
-    jobs.push(loadImg(`https://tile.openstreetmap.org/${zt}/${x}/${ty}.png`).then((im) => { if (im) g.drawImage(im, tx * size - ox, ty * size - oy, size + 0.5, size + 0.5); }));
+    jobs.push(loadImg(tileUrl(zt, x, ty)).then((im) => { if (im) g.drawImage(im, tx * size - ox, ty * size - oy, size + 0.5, size + 0.5); }));
   }
   await Promise.all(jobs);
   // Soften the base map so the routes and pins stand out.
@@ -149,7 +150,7 @@ export async function tripMapImage(state: TripState, w = 1088, h = 360, k = 1): 
   }
   // Attribution, as OpenStreetMap asks.
   g.font = `500 ${15 * k}px "Instrument Sans", Arial, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'bottom';
-  const att = '© OpenStreetMap contributors';
+  const att = TILE_CREDIT;
   const aw = g.measureText(att).width + 12;
   g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(w - aw, h - 22 * k, aw, 22 * k);
   g.fillStyle = '#16241c'; g.fillText(att, w - 6, h - 4);

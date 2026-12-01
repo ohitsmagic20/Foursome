@@ -1,6 +1,7 @@
 'use client';
 
 import { SideGames } from './SideGames';
+import { PassLock, useCanScore } from './TripPass';
 import { HeadToHead, useTripHistory } from './History';
 import { useEffect, useState } from 'react';
 import type { Cup as CupT, CupFormat, CupMatch, CupResult, Option, RoundData } from '@/lib/shared';
@@ -406,12 +407,14 @@ function RoundMatches({ cup, round, label, name }: { cup: CupT; round: Option<Ro
   const roundPts = matches.reduce((s, m) => { if (m.result === 'a') s[0]++; else if (m.result === 'b') s[1]++; else if (m.result === 'half') { s[0] += .5; s[1] += .5; } return s; }, [0, 0]);
   const make = async (seed: number) => { if (await act('cup', { op: 'matches', round: round.id, format: cup.duel ? 'singles' : format, holes, split: len, seed })) toast(cup.duel ? 'Matches set.' : 'Matches set. They’re also the tee-time groups.'); };
   const segs = matches.length ? new Set(matches.map((m) => m.from || 1)).size : 1;
+  const canScore = useCanScore(round.id);
   return (
     <div className="card cup-round">
       <div className="cup-round-head">
         <div><div className="row-title">{label}</div>{matches.length > 0 && <div className="row-meta">{[cup.duel ? '' : CUP_FORMATS[matches[0].format].label, segs > 1 ? `${segs} matches of ${matches[0].holes} holes` : `${matches[0].holes} holes`, !cup.duel && segs === 1 ? `${matches.length} match${matches.length > 1 ? 'es' : ''}` : ''].filter(Boolean).join(' · ')}</div>}</div>
         {any && <div className="cup-round-pts"><span className="team-a-text">{pts(roundPts[0])}</span>–<span className="team-b-text">{pts(roundPts[1])}</span></div>}
       </div>
+      {matches.length > 0 && !canScore && matches.some((m) => !m.result) && <div style={{ margin: '4px 0 8px' }}><PassLock what="Scoring this round" /></div>}
       {matches.length === 0 ? (
         me?.is_organizer ? (
           <div className="cup-make">
@@ -461,6 +464,7 @@ function MatchRow({ m, cup, name }: { m: CupMatch; cup: CupT; name: (id: string)
   const st = matchStatus(m);
   const done = !!m.result && !editing;
   const openCard = () => ctx.sheet({ title: 'Scorecard', body: <Scorecard matchId={m.id} /> });
+  const canScore = useCanScore(m.round);
   const leadClass = st.lead > 0 ? 'team-a-text' : st.lead < 0 ? 'team-b-text' : '';
   return (
     <div className={`match${done ? ' done' : ''}${st.started && !m.result ? ' live' : ''}`}>
@@ -476,9 +480,9 @@ function MatchRow({ m, cup, name }: { m: CupMatch; cup: CupT; name: (id: string)
       {done ? (
         <div className="match-result">
           <span>{m.result === 'half' ? 'Halved' : `${cup.duel ? side(m.result === 'a' ? m.a : m.b) : cup.teams[m.result === 'a' ? 0 : 1].name} won${m.margin ? `, ${m.margin}` : ''}`}</span>
-          {m.auto ? <button className="link-btn" onClick={openCard}>Scorecard</button> : <button className="link-btn" onClick={() => setEditing(true)}>Change</button>}
+          {m.auto ? <button className="link-btn" onClick={openCard}>Scorecard</button> : canScore ? <button className="link-btn" onClick={() => setEditing(true)}>Change</button> : null}
         </div>
-      ) : st.started && !quick ? (
+      ) : !canScore ? null : st.started && !quick ? (
         <div className="match-live">
           <span className={`match-status ${leadClass}`}><span className="live-dot" aria-hidden="true" />{statusLabel(m, side(m.a), side(m.b))}</span>
           <button className="btn small primary" onClick={openCard}>Score hole {Math.min(m.holes, st.last + 1) + (m.from || 1) - 1}</button>
@@ -498,7 +502,7 @@ function MatchRow({ m, cup, name }: { m: CupMatch; cup: CupT; name: (id: string)
           {m.result ? <button className="link-btn" onClick={() => set(null)}>Clear result</button> : <button className="link-btn" onClick={() => { setQuick(false); setEditing(false); }}>Back</button>}
         </div>
       )}
-      {done && !m.auto && m.result !== 'half' && !m.margin && (
+      {done && canScore && !m.auto && m.result !== 'half' && !m.margin && (
         // A small link; the native picker opens over it when tapped.
         <label className="margin-add">
           + Add the margin

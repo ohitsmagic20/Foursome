@@ -2,6 +2,7 @@ import 'server-only';
 // Airports with scheduled passenger flights, from OurAirports (public domain): [iata, name, city, lat, lon, large(1/0), country]
 import AIRPORTS from '@/data/airports.json';
 import type { NearbyAirport } from './shared';
+import { geocoderUrl } from './providers';
 
 // Finding places on the map, with free services that need no API key:
 //   OpenStreetMap's Nominatim (place → coordinates) and the bundled airport list.
@@ -46,7 +47,7 @@ export async function geocode(rawQuery: string): Promise<Place | null> {
   const hintFull = (COUNTRY[hint.toLowerCase()] || STATES[hint.toUpperCase()] || hint).toLowerCase();
   const q = hint ? `${head}, ${STATES[hint.toUpperCase()] || hint}` : head;
 
-  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=10&addressdetails=1&accept-language=en`;
+  const url = geocoderUrl(`/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=10&addressdetails=1&accept-language=en`);
   let results: NominatimPlace[] = [];
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, next: { revalidate: 60 * 60 * 24 * 7 } });
@@ -131,7 +132,7 @@ export async function findCourse(name: string, near: { lat: number; lon: number 
     for (const q of tries) {
       if (calls++) await new Promise((r) => setTimeout(r, 1000)); // OpenStreetMap asks for at most one search per second
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=10&bounded=1&viewbox=${box}`, {
+        const res = await fetch(geocoderUrl(`/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=10&bounded=1&viewbox=${box}`), {
           headers: { 'User-Agent': UA, Accept: 'application/json' }, next: { revalidate: 60 * 60 * 24 * 30 },
         });
         if (!res.ok) continue;
@@ -157,7 +158,7 @@ export async function findStay(q: string, near: { lat: number; lon: number }, lo
   const box = [near.lon - pad, near.lat + pad, near.lon + pad, near.lat - pad].map((x) => x.toFixed(3)).join(',');
   type Hit = { lat: string; lon: string; category?: string; type?: string };
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(text)}&format=jsonv2&limit=8&bounded=1&viewbox=${box}&countrycodes=us,ca,mx,gb,ie`, {
+    const res = await fetch(geocoderUrl(`/search?q=${encodeURIComponent(text)}&format=jsonv2&limit=8&bounded=1&viewbox=${box}&countrycodes=us,ca,mx,gb,ie`), {
       headers: { 'User-Agent': UA, Accept: 'application/json' }, next: { revalidate: 60 * 60 * 24 * 30 },
     });
     if (!res.ok) return null;

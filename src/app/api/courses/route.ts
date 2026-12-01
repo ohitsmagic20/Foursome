@@ -1,6 +1,7 @@
 import { geocode, miles } from '@/lib/geo';
 import { handle, HttpError, int, str } from '@/lib/server';
 import type { NearbyCourse } from '@/lib/shared';
+import { geocoderUrl } from '@/lib/providers';
 
 // Golf courses near a destination, from OpenStreetMap (free, no key; data © OpenStreetMap contributors, ODbL).
 
@@ -32,7 +33,7 @@ async function nominatim(lat: number, lon: number, radiusMi: number): Promise<Os
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 10000);
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=40&bounded=1&viewbox=${box}&extratags=1`, {
+      const res = await fetch(geocoderUrl(`/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=40&bounded=1&viewbox=${box}&extratags=1`), {
         headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: ctl.signal, cache: 'no-store',
       });
       if (!res.ok) continue;

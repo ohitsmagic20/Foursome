@@ -1,3 +1,4 @@
+import { routingUrl } from '@/lib/providers';
 // Drive times between places: each stay to each course (and the airport), from OpenStreetMap routing (OSRM).
 // GET /api/drive?from=lat,lon|lat,lon&to=lat,lon|lat,lon → { minutes: number[][] | null, miles: number[][] | null }
 // minutes[i][j] is from `from[i]` to `to[j]`. Null when the routing service can't be reached; the app then estimates.
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
   const sources = from.map((_, i) => i).join(';');
   const dests = to.map((_, j) => from.length + j).join(';');
   try {
-    const res = await fetch(`https://router.project-osrm.org/table/v1/driving/${pts}?sources=${sources}&destinations=${dests}&annotations=duration,distance`, {
+    const res = await fetch(routingUrl(`/table/v1/driving/${pts}?sources=${sources}&destinations=${dests}&annotations=duration,distance`), {
       headers: { 'User-Agent': 'Foresome golf trip planner (https://www.foresomes.net)' },
       // Roads don't move: keep answers for a month.
       next: { revalidate: 60 * 60 * 24 * 30 },

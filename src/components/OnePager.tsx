@@ -1,5 +1,7 @@
 'use client';
 
+import { passSheet } from './TripPass';
+import { hasPass } from '@/lib/shared';
 import { useState } from 'react';
 import { buildOnePager } from '@/lib/onepager';
 import { useTrip } from './ui';
@@ -11,7 +13,9 @@ const fileName = (name: string) => `${name.replace(/[^\w\s-]/g, '').trim().repla
  * so it can go straight into the group chat. Falls back to a download.
  */
 export function OnePagerButton() {
-  const { state, toast } = useTrip();
+  const ctx = useTrip();
+  const { state, toast } = ctx;
+  const locked = !hasPass(state);
   const [busy, setBusy] = useState<'' | 'pdf' | 'image'>('');
 
   /** The one-pager as a PDF file, built in the browser. Heavy libraries load only now. */
@@ -46,6 +50,7 @@ export function OnePagerButton() {
   };
 
   const share = async (kind: 'pdf' | 'image') => {
+    if (locked) { passSheet(ctx, 'The one-pager is part of the Trip Pass.'); return; }
     setBusy(kind);
     try {
       const { blob: pdfBlob, url } = await buildPdf();
@@ -74,7 +79,7 @@ export function OnePagerButton() {
       <button type="button" className={`onepager-card${busy === 'pdf' ? ' busy' : ''}`} onClick={() => share('pdf')} disabled={!!busy} aria-label="Make the trip one-pager PDF and share it">
         <MiniPage />
         <span className="onepager-text">
-          <span className="onepager-eyebrow">PDF · one page</span>
+          <span className="onepager-eyebrow">PDF · one page{locked ? ' · Trip Pass' : ''}</span>
           <span className="onepager-title">{busy === 'pdf' ? 'Making your one-pager…' : 'Share the trip one-pager'}</span>
           <span className="onepager-sub">Where things stand and what’s left, ready for the group chat</span>
         </span>

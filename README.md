@@ -22,7 +22,7 @@ No scorekeeping. This app is only for planning.
 
 - Next.js 15 (App Router) + TypeScript, deployed on Vercel
 - Supabase (Postgres) for trips, members, options and votes
-- Duffel for flight search
+- Stripe Checkout for the Trip Pass (no SDK; plain HTTPS calls)
 - No passwords: joining a trip stores a secret token on that phone. All database access goes through the app's server with the secret key.
 
 ## Set it up (about 20 minutes)
@@ -36,27 +36,21 @@ No scorekeeping. This app is only for planning.
    - the **Project URL** → `SUPABASE_URL`
    - the **secret** key (`sb_secret_...`), or the legacy **service_role** key → `SUPABASE_SECRET_KEY`
 
-### 2. Duffel
-
-1. In the Duffel dashboard, go to **Developers → Access tokens**.
-2. Create a **test** token (`duffel_test_...`) → `DUFFEL_ACCESS_TOKEN`.
-   Test mode is free and returns sample airlines so you can try the flow. Switch to a live token when you want real fares.
-
-### 3. Vercel
+### 2. Vercel
 
 1. In Vercel, click **Add New → Project** and import the `Foresome` repo from GitHub.
-2. Before deploying, open **Environment Variables** and add the three values:
-   `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DUFFEL_ACCESS_TOKEN`
+2. Before deploying, open **Environment Variables** and add the two values:
+   `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
 3. Click **Deploy**. Vercel gives you a link like `foresome-xyz.vercel.app`. The live app is at https://www.foresomes.net (domain registered at Netlify, DNS pointing to Vercel).
 
-### 4. Try it on your iPhone
+### 3. Try it on your iPhone
 
 Open the link in Safari, create a trip, then tap **Share → Add to Home Screen**. It opens full screen with its own icon. Send the invite link from the Trip tab to a friend and vote from both phones; updates appear within a few seconds.
 
 ## Run it on a computer (optional)
 
 ```bash
-cp .env.example .env.local   # fill in the three values
+cp .env.example .env.local   # fill in the values
 npm install
 npm run dev                  # http://localhost:3000
 ```
@@ -87,11 +81,21 @@ npm run dev                  # http://localhost:3000
 - Notifications use web push. On iPhone they work once Foresome is added to the Home Screen (iOS 16.4+). The signing keys are generated on first use and stored in `app_settings`; nothing to configure.
 - `/api/health` reports whether the database, accounts and notifications are set up.
 
+## Making money
+
+- **Trip Pass** (one payment per trip, organizer or anyone on the trip pays, everyone gets it). Off until `STRIPE_SECRET_KEY` is set; then trips created after `TRIP_PASS_START` need it for: scoring every cup round after the first, side games, the one-pager and the recap awards. Planning stays free.
+  1. Stripe → Developers → API keys → copy the **secret key** into Vercel as `STRIPE_SECRET_KEY` (start with `sk_test_…` to try it with Stripe's test card 4242 4242 4242 4242).
+  2. Stripe → Developers → Webhooks → **Add endpoint** `https://www.foresomes.net/api/stripe/webhook`, event `checkout.session.completed` → copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+  3. Optional: `TRIP_PASS_PRICE_CENTS` (default 2900), `TRIP_PASS_COMP` (trip codes you give away), `STRIPE_AUTOMATIC_TAX=1` after turning on Stripe Tax.
+  4. Run `supabase/012_pass_and_leads.sql`.
+- **Package quotes**: organizers can ask for a quote from a golf travel company (Home tab). Requests are saved in the `leads` table, emailed to `OWNER_EMAIL`, and listed on `/stats`, where you forward each to a partner and mark it sent, won or lost.
+- **Map services**: the defaults (OpenStreetMap tiles and search, the OSRM demo server) are free community servers that don't allow heavy or paywalled commercial use. Point `NEXT_PUBLIC_MAP_TILES`, `GEOCODER_URL`/`GEOCODER_QUERY` and `ROUTING_URL`/`ROUTING_QUERY` at a paid provider before you grow (see `.env.example` and `src/lib/providers.ts`). `/api/health` shows which are in use.
+
 ## Emails, daily job and safety
 
 - **Trip emails** go through Resend's API when `RESEND_API_KEY` is set in Vercel: nudges, "dates/destination/place locked", and the organizer's **Email the plan**. Only people with an account and **Trip emails** on (profile) get them; every email has a one-click unsubscribe.
 - **Daily job** (`vercel.json` → `/api/cron/daily`): keeps the free Supabase project from pausing and clears old sign-in requests, rate-limit records and sessions unused for 6 months. Set `CRON_SECRET` in Vercel to lock it to Vercel's scheduler.
 - **Rate limits** on sign-in emails, new trips and guest joins (`rate_events` table).
-- **Flight search** only appears with a live Duffel token (`duffel_live_...`). Until then the Flights tab uses Google Flights plus manual entry.
+- **Flights** are found on Google Flights and booked on the airline's site; people add their flight in the app. No flight API.
 - **Old address**: opening foresome-one.vercel.app moves the phone's saved trips and sign-in to www.foresomes.net (`/migrate`).
 - **Privacy and terms**: `/privacy` and `/terms`. Have a lawyer review them before charging money.

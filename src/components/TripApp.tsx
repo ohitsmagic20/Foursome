@@ -116,6 +116,18 @@ export default function TripApp({ code }: { code: string }) {
 
   useEffect(() => { registerServiceWorker(); }, []);
 
+  // Back from Stripe's checkout (?pass=cs_…): confirm the payment, then tidy the address.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const session = q.get('pass');
+    if (!session) return;
+    q.delete('pass');
+    window.history.replaceState(null, '', `${window.location.pathname}${q.toString() ? `?${q}` : ''}${window.location.hash}`);
+    api<{ paid: boolean }>(`/api/trips/${code}/pass?session=${encodeURIComponent(session)}`, { code })
+      .then((r) => { setToast(r.paid ? 'Trip Pass unlocked for everyone. Thanks!' : 'The payment hasn’t gone through yet. It’ll unlock as soon as it does.'); load(); })
+      .catch(() => setToast('We couldn’t confirm the payment yet. It’ll unlock as soon as Stripe tells us.'));
+  }, [code, load]);
+
   useEffect(() => {
     const h = window.location.hash.slice(1) as TabId;
     if (h === 'vote') { setTab('trip'); toDecide(); }
