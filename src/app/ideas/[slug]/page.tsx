@@ -91,7 +91,7 @@ export default async function Idea({ params }: { params: Promise<{ slug: string 
 
         <section className="section">
           <p className="hint">
-            {t.sources.length ? <>Prices checked Oct 2026 · {t.sources.map((s, i) => <span key={s.url}>{i ? ', ' : ''}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.label.split(':')[0]}</a></span>)}</> : <>Prices are what the group paid. Check current rates before booking.</>}
+            {t.sources.length ? <>Prices checked {t.checked || 'Oct 2026'} · {t.sources.map((s, i) => <span key={s.url}>{i ? ', ' : ''}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.label.split(':')[0]}</a></span>)}</> : <>Prices are what the group paid. Check current rates before booking.</>}
           </p>
         </section>
 

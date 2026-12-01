@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { TEMPLATES } from '@/data/templates';
+import { REGIONS, TEMPLATES, regionOf } from '@/data/templates';
 import { IdeaCard } from '@/components/IdeaCards';
 import { sharedIdeas } from '@/lib/ideas';
 
@@ -7,11 +7,14 @@ export const revalidate = 600;
 
 export const metadata: Metadata = {
   title: 'Golf trip ideas · Foresome',
-  description: 'Ready-made golf trip itineraries with courses, tee times and estimated costs: Kohler & Erin Hills, Sand Valley, Pinehurst, Myrtle Beach, Scottsdale, Bandon Dunes and more.',
+  description: `${TEMPLATES.length} ready-made golf trip itineraries with courses, tee times and estimated costs: Pinehurst, Myrtle Beach, Scottsdale, Las Vegas, TPC Sawgrass, Bandon Dunes, Kohler, St Andrews, Ireland and more.`,
 };
+
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, '-');
 
 export default async function Ideas() {
   const shared = await sharedIdeas(30).catch(() => []);
+  const groups = REGIONS.map((r) => [r, TEMPLATES.filter((t) => regionOf(t) === r)] as const).filter(([, list]) => list.length > 0);
   return (
     <div className="app no-tabs">
       <header className="top">
@@ -21,8 +24,16 @@ export default async function Ideas() {
           <p className="sub" style={{ marginTop: 6 }}>Ready-made itineraries with real courses, tee times and estimated costs. Start one and your group votes on the details.</p>
         </div>
       </header>
-      <main className="idea-grid">
-        {TEMPLATES.map((t) => <IdeaCard key={t.slug} t={t} />)}
+      <nav className="chip-row idea-regions" aria-label="Regions">
+        {groups.map(([region, list]) => <a key={region} className="chip" href={`#${slugify(region)}`}>{region} <span className="row-meta">{list.length}</span></a>)}
+      </nav>
+      <main>
+        {groups.map(([region, list]) => (
+          <section key={region} id={slugify(region)} className="idea-region">
+            <h2>{region}</h2>
+            <div className="idea-grid">{list.map((t) => <IdeaCard key={t.slug} t={t} />)}</div>
+          </section>
+        ))}
       </main>
       {shared.length > 0 && (
         <section className="section" style={{ marginTop: 28 }}>

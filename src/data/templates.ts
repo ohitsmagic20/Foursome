@@ -2,6 +2,8 @@
 // as suggestions for the group to vote on. Prices are per golfer, researched October 2026 from the
 // sources listed on each idea. `verified: false` marks numbers we couldn't confirm from a current source.
 
+import { MORE_TEMPLATES } from './templatesMore';
+
 export interface TemplateFee {
   low: number;
   high: number;
@@ -42,6 +44,8 @@ export interface TripTemplate {
   lodging: { note: string; perNight: TemplateFee };
   tips: string[];
   sources: { label: string; url: string }[];
+  /** When the prices were last checked, e.g. "Nov 2026". Defaults to Oct 2026 for the first batch. */
+  checked?: string;
   /** Shared by a Foresome group from a real trip (prices are what they paid). */
   community?: { group: number; month: string };
 }
@@ -77,7 +81,7 @@ export function sharedToTemplate(id: string, d: SharedIdea): TripTemplate {
 
 const FOOD_PER_DAY: [number, number] = [75, 125];
 
-export const TEMPLATES: TripTemplate[] = [
+const FIRST_TEMPLATES: TripTemplate[] = [
   {
     slug: 'kohler-erin-hills',
     name: 'Kohler & Erin Hills',
@@ -423,6 +427,23 @@ export const TEMPLATES: TripTemplate[] = [
     ],
   },
 ];
+
+export const TEMPLATES: TripTemplate[] = [...FIRST_TEMPLATES, ...MORE_TEMPLATES];
+
+export const REGIONS = ['Southeast', 'Florida', 'Midwest', 'Desert Southwest', 'West', 'Abroad'] as const;
+export type Region = (typeof REGIONS)[number];
+const REGION_OF: Record<string, Region> = {
+  'North Carolina': 'Southeast', 'South Carolina': 'Southeast', Georgia: 'Southeast', Alabama: 'Southeast', Virginia: 'Southeast',
+  Florida: 'Florida',
+  Wisconsin: 'Midwest', Michigan: 'Midwest', Missouri: 'Midwest', Indiana: 'Midwest', Minnesota: 'Midwest',
+  Arizona: 'Desert Southwest', Nevada: 'Desert Southwest', 'Nevada & Utah': 'Desert Southwest', Utah: 'Desert Southwest',
+  California: 'West', Oregon: 'West', 'California & Nevada': 'West',
+};
+/** Which part of the ideas page an idea goes under. Palm Springs is desert golf even though it’s in California. */
+export function regionOf(t: TripTemplate): Region {
+  if (t.slug === 'palm-springs') return 'Desert Southwest';
+  return REGION_OF[t.state] || 'Abroad';
+}
 
 export const templateBySlug = (slug: string) => TEMPLATES.find((t) => t.slug === slug) || null;
 

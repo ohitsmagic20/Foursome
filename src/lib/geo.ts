@@ -158,7 +158,7 @@ export async function findStay(q: string, near: { lat: number; lon: number }, lo
   const box = [near.lon - pad, near.lat + pad, near.lon + pad, near.lat - pad].map((x) => x.toFixed(3)).join(',');
   type Hit = { lat: string; lon: string; category?: string; type?: string };
   try {
-    const res = await fetch(geocoderUrl(`/search?q=${encodeURIComponent(text)}&format=jsonv2&limit=8&bounded=1&viewbox=${box}&countrycodes=us,ca,mx,gb,ie`), {
+    const res = await fetch(geocoderUrl(`/search?q=${encodeURIComponent(text)}&format=jsonv2&limit=8&bounded=1&viewbox=${box}&countrycodes=us,ca,mx,gb,ie,do`), {
       headers: { 'User-Agent': UA, Accept: 'application/json' }, next: { revalidate: 60 * 60 * 24 * 30 },
     });
     if (!res.ok) return null;
